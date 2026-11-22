@@ -595,16 +595,24 @@ function SwipeableRow({ exp, idx, isLast, onEdit, onDeleteRequest }) {
 
 function ActivityScreen({ expenses, config, month, setMonth, settlements, onAddSettlement, onDeleteSettlement, recurringExpenses, onEdit, onDelete }) {
   const [showMonthPicker, setShowMonthPicker] = useState(false);
-  const [deleteConfirm,   setDeleteConfirm]   = useState(null); // gasto a confirmar
+  const [deleteConfirm,   setDeleteConfirm]   = useState(null);
   const [searchQuery,     setSearchQuery]     = useState('');
+  const [showFilters,     setShowFilters]     = useState(false);
+  const [filterPaidBy,    setFilterPaidBy]    = useState('all');   // all | toba | gri
+  const [filterSplit,     setFilterSplit]     = useState('all');   // all | compartido | toba | gri
+  const [filterPayment,   setFilterPayment]   = useState('all');   // all | efectivo | debito | credito
+
+  const hasActiveFilters = filterPaidBy !== 'all' || filterSplit !== 'all' || filterPayment !== 'all';
 
   const mExps = expenses.filter(e => e.month === month);
   const totalShared = mExps.filter(e => hasBalanceEffect(e)).reduce((s,e) => s+e.amount, 0);
 
-  // Filtrar por búsqueda
-  const filteredExps = searchQuery.trim()
-    ? mExps.filter(e => e.description?.toLowerCase().includes(searchQuery.toLowerCase()))
-    : mExps;
+  // Filtrar por búsqueda + filtros activos
+  const filteredExps = mExps
+    .filter(e => !searchQuery.trim() || e.description?.toLowerCase().includes(searchQuery.toLowerCase()))
+    .filter(e => filterPaidBy === 'all' || e.paidBy === filterPaidBy)
+    .filter(e => filterSplit  === 'all' || e.split   === filterSplit)
+    .filter(e => filterPayment === 'all' || e.paymentType === filterPayment);
 
   // Agrupar por fecha
   const byDate = {};
@@ -658,32 +666,49 @@ function ActivityScreen({ expenses, config, month, setMonth, settlements, onAddS
           {/* Bar chart */}
           <BarChart expenses={expenses} month={month} />
 
-          {/* Barra de búsqueda */}
-          <div style={{ position:'relative', marginTop:14 }}>
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none"
-              style={{ position:'absolute', left:12, top:'50%', transform:'translateY(-50%)', pointerEvents:'none' }}>
-              <circle cx="6.5" cy="6.5" r="4.5" stroke="#8E8E93" strokeWidth="1.5"/>
-              <path d="M10.5 10.5l3 3" stroke="#8E8E93" strokeWidth="1.5" strokeLinecap="round"/>
-            </svg>
-            <input
-              type="text"
-              placeholder="Buscar gasto..."
-              value={searchQuery}
-              onChange={e => setSearchQuery(e.target.value)}
-              style={{
-                width:'100%', boxSizing:'border-box',
-                background:C.card, border:`1px solid ${C.border}`,
-                borderRadius:12, padding:'10px 12px 10px 36px',
-                fontSize:14, color:C.text, fontFamily:'inherit',
-                outline:'none', caretColor:C.selected,
-              }}
-            />
-            {searchQuery && (
-              <button onClick={() => setSearchQuery('')}
-                style={{ position:'absolute', right:10, top:'50%', transform:'translateY(-50%)',
-                  background:'transparent', border:'none', cursor:'pointer', padding:4,
-                  color:C.muted, fontSize:16, lineHeight:1 }}>✕</button>
-            )}
+          {/* Barra de búsqueda + filtro */}
+          <div style={{ display:'flex', gap:8, marginTop:14 }}>
+            <div style={{ position:'relative', flex:1 }}>
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none"
+                style={{ position:'absolute', left:12, top:'50%', transform:'translateY(-50%)', pointerEvents:'none' }}>
+                <circle cx="6.5" cy="6.5" r="4.5" stroke="#8E8E93" strokeWidth="1.5"/>
+                <path d="M10.5 10.5l3 3" stroke="#8E8E93" strokeWidth="1.5" strokeLinecap="round"/>
+              </svg>
+              <input
+                type="text"
+                placeholder="Buscar gasto..."
+                value={searchQuery}
+                onChange={e => setSearchQuery(e.target.value)}
+                style={{
+                  width:'100%', boxSizing:'border-box',
+                  background:C.card, border:`1px solid ${C.border}`,
+                  borderRadius:12, padding:'10px 12px 10px 36px',
+                  fontSize:14, color:C.text, fontFamily:'inherit',
+                  outline:'none', caretColor:C.selected,
+                }}
+              />
+              {searchQuery && (
+                <button onClick={() => setSearchQuery('')}
+                  style={{ position:'absolute', right:10, top:'50%', transform:'translateY(-50%)',
+                    background:'transparent', border:'none', cursor:'pointer', padding:4,
+                    color:C.muted, fontSize:16, lineHeight:1 }}>✕</button>
+              )}
+            </div>
+            {/* Botón filtros */}
+            <button onClick={() => setShowFilters(true)}
+              style={{ position:'relative', flexShrink:0, width:42, height:42,
+                background: hasActiveFilters ? C.selected : C.card,
+                border:`1px solid ${hasActiveFilters ? C.selected : C.border}`,
+                borderRadius:12, display:'flex', alignItems:'center', justifyContent:'center',
+                cursor:'pointer', transition:'background 0.2s' }}>
+              <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+                <path d="M2 4h14M5 9h8M8 14h2" stroke={hasActiveFilters ? '#fff' : '#8E8E93'} strokeWidth="1.8" strokeLinecap="round"/>
+              </svg>
+              {hasActiveFilters && (
+                <div style={{ position:'absolute', top:6, right:6, width:7, height:7,
+                  borderRadius:'50%', background:'#FF3B30', border:`1.5px solid ${C.card}` }}/>
+              )}
+            </button>
           </div>
         </div>
       </div>
@@ -721,6 +746,77 @@ function ActivityScreen({ expenses, config, month, setMonth, settlements, onAddS
 
       {showMonthPicker && (
         <MonthPickerSheet month={month} onChange={setMonth} onClose={()=>setShowMonthPicker(false)} />
+      )}
+
+      {/* Bottom sheet de filtros */}
+      {showFilters && (
+        <div style={{ position:'fixed', inset:0, background:'rgba(0,0,0,0.6)', zIndex:300,
+          display:'flex', alignItems:'flex-end' }} onClick={()=>setShowFilters(false)}>
+          <div style={{ background:C.card, borderRadius:'24px 24px 0 0', padding:'20px 20px 36px',
+            width:'100%', boxSizing:'border-box' }} onClick={e=>e.stopPropagation()}>
+            <div style={{ width:40, height:4, background:C.border, borderRadius:R.pill, margin:'0 auto 20px' }}/>
+            <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:20 }}>
+              <div style={{ fontSize:17, fontWeight:800, color:C.text }}>Filtros</div>
+              {hasActiveFilters && (
+                <button onClick={()=>{ setFilterPaidBy('all'); setFilterSplit('all'); setFilterPayment('all'); }}
+                  style={{ background:'transparent', border:'none', cursor:'pointer', fontSize:13, color:C.selected, fontWeight:600, padding:0, fontFamily:'inherit' }}>
+                  Limpiar todo
+                </button>
+              )}
+            </div>
+
+            {/* Quién pagó */}
+            <div style={{ marginBottom:20 }}>
+              <div style={{ fontSize:12, fontWeight:600, color:C.muted, textTransform:'uppercase', letterSpacing:'0.06em', marginBottom:10 }}>Quién pagó</div>
+              <div style={{ display:'flex', gap:8 }}>
+                {[['all','Todos'],['toba','Toba'],['gri','Gri']].map(([val,lbl])=>(
+                  <button key={val} onClick={()=>setFilterPaidBy(val)}
+                    style={{ flex:1, padding:'10px 0', borderRadius:12, fontSize:13, fontWeight:600, cursor:'pointer', fontFamily:'inherit', border:'none',
+                      background: filterPaidBy===val ? (val==='toba'?C.toba : val==='gri'?C.gri : C.selected) : C.card2,
+                      color: filterPaidBy===val ? '#fff' : C.muted }}>
+                    {val==='toba'?'● ':val==='gri'?'● ':''}{lbl}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Tipo de división */}
+            <div style={{ marginBottom:20 }}>
+              <div style={{ fontSize:12, fontWeight:600, color:C.muted, textTransform:'uppercase', letterSpacing:'0.06em', marginBottom:10 }}>División</div>
+              <div style={{ display:'flex', gap:8, flexWrap:'wrap' }}>
+                {[['all','Todos'],['compartido','Compartido'],['toba','Solo Toba'],['gri','Solo Gri']].map(([val,lbl])=>(
+                  <button key={val} onClick={()=>setFilterSplit(val)}
+                    style={{ padding:'10px 14px', borderRadius:12, fontSize:13, fontWeight:600, cursor:'pointer', fontFamily:'inherit', border:'none',
+                      background: filterSplit===val ? C.selected : C.card2,
+                      color: filterSplit===val ? '#fff' : C.muted }}>
+                    {lbl}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Medio de pago */}
+            <div style={{ marginBottom:24 }}>
+              <div style={{ fontSize:12, fontWeight:600, color:C.muted, textTransform:'uppercase', letterSpacing:'0.06em', marginBottom:10 }}>Medio de pago</div>
+              <div style={{ display:'flex', gap:8, flexWrap:'wrap' }}>
+                {[['all','Todos'],['efectivo','💵 Efectivo'],['debito','💳 Débito'],['credito','💳 Crédito']].map(([val,lbl])=>(
+                  <button key={val} onClick={()=>setFilterPayment(val)}
+                    style={{ padding:'10px 14px', borderRadius:12, fontSize:13, fontWeight:600, cursor:'pointer', fontFamily:'inherit', border:'none',
+                      background: filterPayment===val ? C.selected : C.card2,
+                      color: filterPayment===val ? '#fff' : C.muted }}>
+                    {lbl}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <button onClick={()=>setShowFilters(false)}
+              style={{ width:'100%', padding:'14px 0', background:C.selected, color:'#fff',
+                borderRadius:14, fontSize:15, fontWeight:700, border:'none', cursor:'pointer', fontFamily:'inherit' }}>
+              Ver resultados {filteredExps.length > 0 ? `(${filteredExps.length})` : ''}
+            </button>
+          </div>
+        </div>
       )}
 
       {/* Modal confirmación de borrado */}
@@ -880,6 +976,69 @@ function ResumedScreen({ expenses, config, month, setMonth, settlements, onAddSe
             })}
           </div>
         )}
+
+        {/* Gráfico de torta: quién pagó */}
+        {mExps.filter(e=>e.amount>0).length > 0 && (() => {
+          const tobaPaid = mExps.filter(e=>e.paidBy==='toba').reduce((s,e)=>s+e.amount,0);
+          const griPaid  = mExps.filter(e=>e.paidBy==='gri').reduce((s,e)=>s+e.amount,0);
+          const total    = tobaPaid + griPaid;
+          if (total === 0) return null;
+          const tobaPct = tobaPaid / total;
+          const griPct  = griPaid / total;
+          // SVG donut
+          const R = 54, cx = 70, cy = 70, stroke = 20;
+          const circ = 2 * Math.PI * R;
+          const tobaArc = circ * tobaPct;
+          const griArc  = circ * griPct;
+          // Toba empieza en -90° (top), Gri continúa
+          const tobaOffset = circ * 0.25;             // -90° = top
+          const griOffset  = tobaOffset - tobaArc;
+          return (
+            <div style={{ background:C.card, borderRadius:20, padding:'20px', marginBottom:12, border:`1px solid ${C.border}` }}>
+              <div style={{ fontSize:12, fontWeight:600, color:C.muted, textTransform:'uppercase', letterSpacing:'0.06em', marginBottom:16 }}>Quién pagó este mes</div>
+              <div style={{ display:'flex', alignItems:'center', gap:24 }}>
+                {/* Donut */}
+                <svg width="140" height="140" viewBox="0 0 140 140" style={{ flexShrink:0 }}>
+                  <circle cx={cx} cy={cy} r={R} fill="none" stroke={C.card2} strokeWidth={stroke}/>
+                  {/* Gri (fucsia) — debajo */}
+                  <circle cx={cx} cy={cy} r={R} fill="none" stroke={C.gri} strokeWidth={stroke}
+                    strokeDasharray={`${griArc} ${circ - griArc}`}
+                    strokeDashoffset={griOffset}
+                    strokeLinecap="round"
+                    style={{ transition:'stroke-dasharray 0.6s ease' }}/>
+                  {/* Toba (verde) — encima */}
+                  <circle cx={cx} cy={cy} r={R} fill="none" stroke={C.toba} strokeWidth={stroke}
+                    strokeDasharray={`${tobaArc > 2 ? tobaArc-2 : tobaArc} ${circ - tobaArc + 2}`}
+                    strokeDashoffset={tobaOffset}
+                    strokeLinecap="round"
+                    style={{ transition:'stroke-dasharray 0.6s ease' }}/>
+                  {/* Total en el centro */}
+                  <text x={cx} y={cy-6} textAnchor="middle" fill={C.text} fontSize="13" fontWeight="800" fontFamily="'Plus Jakarta Sans', system-ui">{fmt(total)}</text>
+                  <text x={cx} y={cy+10} textAnchor="middle" fill={C.muted} fontSize="10" fontFamily="'Plus Jakarta Sans', system-ui">total</text>
+                </svg>
+                {/* Leyenda */}
+                <div style={{ flex:1, display:'flex', flexDirection:'column', gap:14 }}>
+                  <div>
+                    <div style={{ display:'flex', alignItems:'center', gap:8, marginBottom:3 }}>
+                      <div style={{ width:10, height:10, borderRadius:'50%', background:C.toba, flexShrink:0 }}/>
+                      <span style={{ fontSize:13, fontWeight:700, color:C.toba }}>Toba</span>
+                    </div>
+                    <div style={{ fontSize:20, fontWeight:800, color:C.text, marginLeft:18 }}>{fmt(tobaPaid)}</div>
+                    <div style={{ fontSize:12, color:C.muted, marginLeft:18 }}>{Math.round(tobaPct*100)}% del total</div>
+                  </div>
+                  <div>
+                    <div style={{ display:'flex', alignItems:'center', gap:8, marginBottom:3 }}>
+                      <div style={{ width:10, height:10, borderRadius:'50%', background:C.gri, flexShrink:0 }}/>
+                      <span style={{ fontSize:13, fontWeight:700, color:C.gri }}>Gri</span>
+                    </div>
+                    <div style={{ fontSize:20, fontWeight:800, color:C.text, marginLeft:18 }}>{fmt(griPaid)}</div>
+                    <div style={{ fontSize:12, color:C.muted, marginLeft:18 }}>{Math.round(griPct*100)}% del total</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
 
         {/* Pagos registrados */}
         {mSetts.length > 0 && (
