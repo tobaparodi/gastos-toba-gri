@@ -986,8 +986,8 @@ function ResumedScreen({ expenses, config, month, setMonth, settlements, onAddSe
           const tobaPct = tobaPaid / total;
           const griPct  = griPaid / total;
           // SVG donut
-          const R = 54, cx = 70, cy = 70, stroke = 20;
-          const circ = 2 * Math.PI * R;
+          const svgR = 54, cx = 70, cy = 70, stroke = 20;
+          const circ = 2 * Math.PI * svgR;
           const tobaArc = circ * tobaPct;
           const griArc  = circ * griPct;
           // Toba empieza en -90° (top), Gri continúa
@@ -999,15 +999,15 @@ function ResumedScreen({ expenses, config, month, setMonth, settlements, onAddSe
               <div style={{ display:'flex', alignItems:'center', gap:24 }}>
                 {/* Donut */}
                 <svg width="140" height="140" viewBox="0 0 140 140" style={{ flexShrink:0 }}>
-                  <circle cx={cx} cy={cy} r={R} fill="none" stroke={C.card2} strokeWidth={stroke}/>
+                  <circle cx={cx} cy={cy} r={svgR} fill="none" stroke={C.card2} strokeWidth={stroke}/>
                   {/* Gri (fucsia) — debajo */}
-                  <circle cx={cx} cy={cy} r={R} fill="none" stroke={C.gri} strokeWidth={stroke}
+                  <circle cx={cx} cy={cy} r={svgR} fill="none" stroke={C.gri} strokeWidth={stroke}
                     strokeDasharray={`${griArc} ${circ - griArc}`}
                     strokeDashoffset={griOffset}
                     strokeLinecap="round"
                     style={{ transition:'stroke-dasharray 0.6s ease' }}/>
                   {/* Toba (verde) — encima */}
-                  <circle cx={cx} cy={cy} r={R} fill="none" stroke={C.toba} strokeWidth={stroke}
+                  <circle cx={cx} cy={cy} r={svgR} fill="none" stroke={C.toba} strokeWidth={stroke}
                     strokeDasharray={`${tobaArc > 2 ? tobaArc-2 : tobaArc} ${circ - tobaArc + 2}`}
                     strokeDashoffset={tobaOffset}
                     strokeLinecap="round"
