@@ -1829,8 +1829,17 @@ function MainApp({ me, email }) {
 
   useEffect(() => {
     const cached = loadCache();
-    if (cached) { applyData(cached); }
-    loadData().then(data => { applyData(data); setLoading(false); });
+    if (cached) {
+      // Tenemos datos en caché: mostramos la app de inmediato y refrescamos en background
+      applyData(cached);
+      setLoading(false);
+      loadData().then(applyData).catch(() => {}); // actualización silenciosa
+    } else {
+      // Sin caché: esperamos el fetch remoto, con fallback por si falla
+      loadData()
+        .then(data => { applyData(data); setLoading(false); })
+        .catch(() => setLoading(false)); // si falla de todas formas mostramos la app
+    }
     // Cambios hechos desde el otro teléfono
     const unsub = subscribeChanges(() => loadRemote().then(applyData).catch(() => {}));
     const onErr = () => { setSyncError(true); setTimeout(() => setSyncError(false), 4000); };
