@@ -1,0 +1,19 @@
+# Mantiene activo el proyecto de Supabase (plan gratuito pausa tras 7 dias sin actividad).
+name: Supabase keepalive
+
+on:
+  schedule:
+    - cron: '0 12 */3 * *'   # cada 3 dias
+  workflow_dispatch: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Consultar la base via REST
+        run: |
+          code=$(curl -s -o /dev/null -w '%{http_code}' \
+            -H "apikey: sb_publishable_xK6Ww26Ed8rYTkrBSbypIw_N6tntYVt" \
+            "https://ddtwsknyiznolipdtade.supabase.co/rest/v1/items?select=id&limit=1")
+          echo "HTTP $code"
+          test "$code" -lt 500
